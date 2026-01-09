@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>A Royal Story for Bhagyashree ji</title>
+    <style>
+        :root {
+            --bg-color: #020205;
+            --text-glow: 0 0 25px rgba(255, 255, 255, 0.9);
+        }
+
+        body, html {
+            margin: 0; padding: 0;
+            width: 100%; height: 100%;
+            overflow: hidden;
+            background-color: var(--bg-color);
+            font-family: 'Georgia', serif;
+        }
+
+        #container { position: relative; width: 100%; height: 100%; cursor: pointer; }
+        canvas { display: block; }
+
+        .nebula {
+            position: absolute; top: 50%; left: 50%;
+            width: 100vw; height: 100vh;
+            transform: translate(-50%, -50%);
+            background: 
+                radial-gradient(circle at 30% 40%, rgba(100, 50, 255, 0.2) 0%, transparent 50%),
+                radial-gradient(circle at 70% 60%, rgba(0, 150, 255, 0.15) 0%, transparent 50%);
+            filter: blur(80px); z-index: 1; opacity: 0;
+            transition: opacity 6s ease; pointer-events: none;
+        }
+
+        #moon {
+            position: absolute; top: 40px; right: 40px;
+            width: 90px; height: 90px;
+            background: radial-gradient(circle at 30% 30%, #ffffff, #f0f0f0 50%, #bbb 100%);
+            border-radius: 50%;
+            box-shadow: 0 0 40px rgba(255, 255, 255, 0.4);
+            z-index: 5; opacity: 0;
+            animation: breathe 5s ease-in-out infinite alternate;
+            transition: opacity 4s ease;
+        }
+
+        @keyframes breathe { from { transform: scale(1); } to { transform: scale(1.08); } }
+
+        #central-dot {
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 10px; height: 10px;
+            background: white; border-radius: 50%;
+            box-shadow: 0 0 20px white, 0 0 40px white;
+            z-index: 10; transition: opacity 0.8s;
+        }
+
+        #message-container {
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center; width: 85%; z-index: 20;
+            pointer-events: none;
+        }
+
+        .message {
+            color: white; font-size: 1.8rem; font-weight: 300;
+            line-height: 1.6; text-shadow: var(--text-glow);
+            opacity: 0; position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%); width: 100%;
+            transition: opacity 1.5s ease;
+        }
+
+        .message.active { opacity: 1; }
+
+        .hint {
+            position: absolute; bottom: 40px; width: 100%;
+            text-align: center; color: rgba(255,255,255,0.5);
+            font-size: 1rem; z-index: 10;
+        }
+    </style>
+</head>
+<body>
+
+<div id="container">
+    <audio id="bgMusic" src="forest-lullaby-110624.mp3" loop></audio>
+    <div id="central-dot"></div>
+    <div id="moon"></div>
+    <div class="nebula" id="nebula"></div>
+    <canvas id="canvas"></canvas>
+    <div id="message-container"></div>
+    <div class="hint" id="hint">✨ Tap the star to begin the story ✨</div>
+</div>
+
+<script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const container = document.getElementById('container');
+    const dot = document.getElementById('central-dot');
+    const moon = document.getElementById('moon');
+    const nebula = document.getElementById('nebula');
+    const hint = document.getElementById('hint');
+    const messageContainer = document.getElementById('message-container');
+    const music = document.getElementById('bgMusic');
+
+    let width, height, particles = [], state = 'initial';
+
+    // Changed "Asis" to "Ashish" for natural pronunciation
+    const messages = [
+        "Once upon a time, there lived a magnificent Queen named Bhagya.",
+        "In her kingdom, there was a boy named Ashish who admired her from afar.",
+        "One dark night, terrifying demons emerged and took Ashish away into the shadows.",
+        "But Queen Bhagya did not hesitate; she fought through the darkness to save him.",
+        "With her courage and light, she defeated the demons and rescued Ashish.",
+        "As they walked back toward the safety of the castle under the starlight...",
+        "Ashish looked at her and whispered, Thank you so much for saving me.",
+        "He took a deep breath and confessed, Bhagya ji, I love you more than words can say.",
+        "The moon is high now, and the journey was long.",
+        "It is very late, my Queen. You should rest your eyes now.",
+        "Good Night Bhagya ji. I love you."
+    ];
+
+    function resize() {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function showMessages() {
+        let index = 0;
+
+        function playStep() {
+            if (index < messages.length) {
+                messageContainer.innerHTML = '';
+                const msgDiv = document.createElement('div');
+                msgDiv.className = 'message';
+                msgDiv.innerText = messages[index];
+                messageContainer.appendChild(msgDiv);
+
+                // Prepare Voice
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(messages[index]);
+                
+                // Voice Settings
+                const voices = window.speechSynthesis.getVoices();
+                const femaleVoice = voices.find(v => v.name.includes('Female') || v.name.includes('Google UK English Female') || v.name.includes('Zira'));
+                if (femaleVoice) utterance.voice = femaleVoice;
+                
+                utterance.rate = 0.8;
+                utterance.pitch = 1.0;
+                utterance.volume = 1.0;
+
+                // First, show the text
+                setTimeout(() => {
+                    msgDiv.classList.add('active');
+                    // Voice starts 1 second after text appears
+                    window.speechSynthesis.speak(utterance);
+                }, 500);
+
+                // Logic: Jab bolna khatam ho jaye, tab timer shuru ho
+                utterance.onend = function() {
+                    // Stay on screen for 6 more seconds after speaking finishes
+                    setTimeout(() => {
+                        msgDiv.classList.remove('active');
+                        index++;
+                        // Total 10 sec gap approx before next line
+                        setTimeout(playStep, 2000); 
+                    }, 6000); 
+                };
+            }
+        }
+        playStep();
+    }
+
+    class Particle {
+        constructor(x, y, isExplosion = false) {
+            this.x = x; this.y = y;
+            const angle = Math.random() * Math.PI * 2;
+            const force = isExplosion ? (Math.random() * 10 + 2) : (Math.random() * 0.5);
+            this.vx = Math.cos(angle) * force;
+            this.vy = Math.sin(angle) * force;
+            this.size = Math.random() * 2 + 0.5;
+            this.alpha = Math.random();
+            this.blinkSpeed = Math.random() * 0.01 + 0.005;
+        }
+        update() {
+            if (state === 'explosion') {
+                this.x += this.vx; this.y += this.vy;
+                this.vx *= 0.97; this.vy *= 0.97;
+            } else {
+                this.alpha += this.blinkSpeed;
+                if (this.alpha > 1 || this.alpha < 0.2) this.blinkSpeed *= -1;
+            }
+        }
+        draw() {
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(255, 255, 255, ${this.alpha})`;
+            ctx.fill();
+        }
+    }
+
+    function animate() {
+        ctx.fillStyle = 'rgba(2, 2, 5, 0.25)';
+        ctx.fillRect(0, 0, width, height);
+        particles.forEach(p => { p.update(); p.draw(); });
+        requestAnimationFrame(animate);
+    }
+
+    container.addEventListener('click', () => {
+        if (state !== 'initial') return;
+        music.play();
+        window.speechSynthesis.cancel();
+        state = 'explosion';
+        dot.style.opacity = '0';
+        hint.style.opacity = '0';
+        for (let i = 0; i < 400; i++) particles.push(new Particle(width / 2, height / 2, true));
+        setTimeout(() => {
+            state = 'galaxy';
+            for (let i = 0; i < 250; i++) particles.push(new Particle(Math.random() * width, Math.random() * height));
+            moon.style.opacity = '1';
+            nebula.style.opacity = '1';
+            showMessages();
+        }, 2000);
+    });
+
+    animate();
+    window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+</script>
+</body>
+</html>
